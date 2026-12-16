@@ -65,15 +65,30 @@ for (const site of sites) {
   check(`${site} phone: no page errors`, errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
-{
-  // uploadmycut's teacher page has the logo inside a link home: a tap animates, it does not leave.
+// Every teacher page's logo is a link back to the student page (Dalton 2026-12-16): a click, a click on
+// the moving robot, and a tap all go to /.
+const teacherPages = { uploadmycode: '/teacher', uploadmylaser: '/teacher/', uploadmymodel: '/teacher/', uploadmycut: '/teacher/' };
+const home = (page) => new URL(page.url()).pathname === '/';
+for (const site of sites) {
+  const url = `https://${site}.com${teacherPages[site]}`;
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  await page.goto(url);
+  await Promise.all([page.waitForURL((u) => u.pathname === '/', { timeout: 5000 }), page.locator('img[data-logo]').first().click()]).catch(() => {});
+  check(`${site} teacher: logo click goes to the student page`, home(page), page.url());
+  await page.goto(url);
+  const logo = page.locator('img[data-logo]').first();
+  await logo.hover();
+  await page.waitForTimeout(3500);
+  const moving = page.locator('img[data-logo] + svg');
+  check(`${site} teacher: logo still wakes on hover`, await moving.count() === 1);
+  await Promise.all([page.waitForURL((u) => u.pathname === '/', { timeout: 5000 }), moving.click()]).catch(() => {});
+  check(`${site} teacher: click on the moving robot goes to the student page`, home(page), page.url());
+  await page.close();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage();
-  await page.goto('https://uploadmycut.com/teacher/');
-  await page.locator('img[data-logo]').first().tap();
-  await page.waitForTimeout(700);
-  check('phone: logo inside a link animates and stays on the page', new URL(page.url()).pathname === '/teacher/'
-    && (await page.evaluate(() => !!document.querySelector('img[data-logo] + svg'))), page.url());
+  const phone = await ctx.newPage();
+  await phone.goto(url);
+  await Promise.all([phone.waitForURL((u) => u.pathname === '/', { timeout: 5000 }), phone.locator('img[data-logo]').first().tap()]).catch(() => {});
+  check(`${site} teacher phone: tap goes to the student page`, home(phone), phone.url());
   await ctx.close();
 }
 
